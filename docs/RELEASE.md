@@ -111,6 +111,43 @@ python scripts/build-v1.5-release.py --plan
 `gradle.properties`，不是对整个矩阵已升级的声明。
 `scripts/build-all.ps1` 是历史 18 工程子集，不用于全矩阵发布。
 
+### 无人值守重建
+
+`scripts\build-v1.5-auto.ps1` 把上面这套流程做成一条命令：自举便携 JDK、适配本机沙箱、
+构建全部 67 个工程、失败后按日志诊断并修复重试，最后执行发布预检并写出
+`build/release-v1.5/_auto-build-report.txt`。它不上传，也不替代实机验收。
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\build-v1.5-auto.ps1                    # 全部 67 个工程
+powershell -ExecutionPolicy Bypass -File scripts\build-v1.5-auto.ps1 --only-missing     # 只构建还没有产物的工程
+powershell -ExecutionPolicy Bypass -File scripts\build-v1.5-auto.ps1 --proxy http://127.0.0.1:7897
+```
+
+每次构建前，它会删掉各工程 `build/` 下的 `classes`、`resources`、`generated`、`libs`、
+测试结果和上一次的增量编译状态，并清空 Gradle 构建缓存；`build/` 里加载器的中间产物
+（NeoForm、ModDevGradle、mavenizer 等）不动。原因是 Gradle 重新编译时不清理更早的
+构建留下的 class，`jar` 任务又把整个目录打包，源码里已经删除的类会重新出现在产物里：
+2026-11-24 的 Fabric 1.20.1 和 NeoForge 1.20.1 本地产物就这样带上了 ForceOP、CrashChest、
+Throw，被预检拦下。单元测试也因此每次都真正执行，而不是因为测试类逐字节相同被判为
+UP-TO-DATE。构建后它逐个核对产物必须由本次构建生成，且 `net.wurstclient` 包下
+没有源码里已不存在的类；混有旧文件的产物会被删掉。
+
+某个工程的进程树连续 10 分钟没有 CPU、读写和日志输出时，脚本把它当作卡死结束并重试
+（ForgeGradle 的 mavenizer 下载 Mojang 文件时连接僵死过）。
+
+沙箱构建里的所有 JVM 还会拿到一份合并信任库：JDK 自带的根证书，加上 Windows"受信任的根
+证书"存储。本机的 Kaspersky 会拦截一部分 Java 进程的 HTTPS 并用自己的根证书重签，
+ForgeGradle 7 的 mavenizer 只认 JDK 自带的根证书，握手因此失败过。`--jdk-trust-store` 可关闭。
+
+`maven.neoforged.net` 连不上时（本机不开代理即是），脚本把 Gradle 的连接超时降到 3 秒，
+把构建日志里报告取不到的构件从 BMCLAPI 镜像或本机 Gradle 缓存收进 `.dsh-tmp/local-maven`
+（逐个按官方 Gradle Module Metadata 的 SHA-1 校验），并让应用 NeoForged 插件的工程离线
+解析依赖。这些设置只在带 `WURSTBPLUS_AUTO_BUILD=1` 的 Gradle 调用里生效；开代理后加
+`--proxy` 即恢复为官方仓库。唯一的非官方文件是
+`net.neoforged.fancymodloader:events:1.0.16`：任何镜像都没有，脚本使用官方 1.0.15 jar
+改写清单版本号的替代件（class 与官方 1.0.15、1.0.17 的 jar 一致）。它只在编译类路径上，
+不进任何产物。总日志在 `build/release-v1.5-logs/_auto-build.log`。
+
 ## 打包验收
 
 1. 核对本次构建退出码、来源提交和实际产物时间，使用隔离输出避免混入旧类。
