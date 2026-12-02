@@ -1,6 +1,6 @@
 # 发布与维护手册
 
-更新日期：2026-11-22。用户下载与安装说明见 [README](../README.md)；[v1.5.2 正式版说明](RELEASE-v1.5.2.md)记录既有版本，不代表本次候选已经发布。
+更新日期：2026-12-02。用户下载与安装说明见 [README](../README.md)；[v1.5.2 正式版说明](RELEASE-v1.5.2.md)记录既有版本，不代表本次候选已经发布。
 
 ## 当前工程与版本
 
@@ -26,9 +26,9 @@ v1.5.2 的兼容性和验收条件见
 | --- | --- | --- |
 | [v1.5.0](https://github.com/xiegeezr886/WurstB-Plus/releases/tag/v1.5.0) | 67 个历史资产 | 历史发布 |
 | [v1.5.1](https://github.com/xiegeezr886/WurstB-Plus/releases/tag/v1.5.1) | 67 个 JAR | 历史全矩阵发布 |
-| [v1.5.2](https://github.com/xiegeezr886/WurstB-Plus/releases/tag/v1.5.2) | 67 个 JAR：Forge 21、Fabric 23、NeoForge 23 | 标签提交 `f9d6be04`；[逐文件大小和 SHA-256](v1.5.2-release-assets.json) |
+| [v1.5.2](https://github.com/xiegeezr886/WurstBClient/releases/tag/v1.5.2) | 67 个 JAR：Forge 21、Fabric 23、NeoForge 23 | 标签提交 `f9d6be04`；2026-12-02 资产原地替换为含发布后修复的重建版，标签未移动；[逐文件大小和 SHA-256](v1.5.2-release-assets.json) |
 
-发布时须使用当前源码的生产任务重新构建，按实际 JAR 的元数据和 SHA-256 核验后上传。
+发布时须使用当前源码的生产任务重新构建，按实际 JAR 的元数据和 SHA-256 核验后上传；重建可用 `scripts\build-v1.5-auto.ps1` 完成，见下文“无人值守重建”。
 
 ### 67 个组合的发布前检查
 
@@ -45,11 +45,15 @@ python scripts/release_preflight.py --tag v1.5.2 --dist build/release-v1.5
 python -m unittest discover -s scripts/tests -p 'test_*.py'
 ```
 
-上传工具不再默认选择历史标签；资产操作在读取凭据前先执行同一个预检。`--only` 仅匹配完整工程名，不能用 `Forge-1.21` 代表整个 1.21 系列。目录中的 JAR 数量即使是 67，旧版本也会被拒绝。`--dry-run` 仍可能读取远端信息；只做本地检查请使用上面的预检脚本。
+上传工具不再默认选择历史标签；资产操作在读取凭据前先执行同一个预检。`--only` 仅匹配完整工程名，不能用 `Forge-1.21` 代表整个 1.21 系列。目录中的 JAR 数量即使是 67，旧版本也会被拒绝。`--dry-run` 仍可能读取远端信息；只做本地检查请使用上面的预检脚本。仓库改名后（现为 `xiegeezr886/WurstBClient`），上传工具按 GitHub 返回的现名操作：旧地址只是重定向，跟随重定向的删除请求不会生效。
+
+### 2026-12-02：v1.5.2 资产替换
+
+应用户要求，Release `v1.5.2` 的 67 个资产于 2026-12-02 被原地替换为从 `main`（`a03a0cae`）重建的 JAR，这与上面“不要覆盖历史 Release”的规定不同，是一次经确认的例外。过程：备份原始资产并逐个校验 → `--dry-run` → 逐个替换 → 线上与本地逐个核对大小和 SHA-256。标签未移动。重建资产通过了发布预检和 NeoForge 工程的单元测试，**没有做实机验收**；上文 11 月 22 日的整合包实测结果针对的是当时的构建，不能转记给它。详见[正式版说明](RELEASE-v1.5.2.md)。
 
 ### 本轮验收状态（2026-11-22）
 
-本地旧产物目录 67 个 JAR 的包内版本均为 1.5.1。它们不是本轮审查提交的新成品，以下历史结果不能转记给新 JAR。本轮未发布或替换 GitHub 资产。
+本地旧产物目录 67 个 JAR 的包内版本均为 1.5.1。它们不是本轮审查提交的新成品，以下历史结果不能转记给新 JAR。截至 2026-11-22 本轮未发布或替换 GitHub 资产。
 
 | Forge 历史候选 / 固定包 ID | 复核结果及限制 |
 | --- | --- |
