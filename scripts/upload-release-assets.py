@@ -73,6 +73,8 @@ def upload_asset(upload_url, tok, path, name):
              or os.environ.get('ALL_PROXY')
              or os.environ.get('all_proxy'))
     cmd = [curl, '-sS', '--fail-with-body', '--ssl-no-revoke',
+           # 大文件经代理上传时连接可能僵死，不设上限就会一直挂着；失败由调用方重跑
+           '--connect-timeout', '30', '--max-time', '3600',
            '-X', 'POST',
            '-H', 'Authorization: token ' + tok,
            '-H', 'Content-Type: application/java-archive',
@@ -155,6 +157,11 @@ def main():
     tok = token()
     rel = api('%s/repos/%s/releases/tags/%s' % (API, OWNER_REPO, args.tag), tok)
     rid = rel['id']
+    # 仓库改名后，旧地址只是一个重定向；urllib 跟随重定向时会把 DELETE 变成 GET，
+    # 旧资产就删不掉。所以一律按 GitHub 返回的 release 地址里的仓库名操作。
+    repo = rel['url'].split('/repos/', 1)[1].rsplit('/releases/', 1)[0]
+    if repo != OWNER_REPO:
+        print('仓库现名是 %s（脚本里写的是 %s），按现名操作' % (repo, OWNER_REPO))
     print('release %s (id=%d, name=%s) 现有资产 %d 个'
           % (args.tag, rid, rel.get('name'), len(rel.get('assets', []))))
     if args.body_only:
@@ -189,7 +196,7 @@ def main():
         try:
             if old:
                 api('%s/repos/%s/releases/assets/%d'
-                    % (API, OWNER_REPO, old['id']), tok, method='DELETE')
+                    % (API, repo, old['id']), tok, method='DELETE')
             upload_asset(rel['upload_url'], tok, path, name)
             print('  OK   %-46s %-4s %8.1f MB' % (name, action, size / 1e6),
                   flush=True)
